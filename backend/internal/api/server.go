@@ -9,12 +9,11 @@ import (
 
 	"github.com/abhaychaurasiya/devctl-backend/internal/api/handlers"
 	"github.com/abhaychaurasiya/devctl-backend/internal/api/middleware"
-	k8sclient "github.com/abhaychaurasiya/devctl-backend/internal/k8s"
 	"github.com/abhaychaurasiya/devctl-backend/internal/templates"
 )
 
 // NewRouter wires up all routes and returns the http.Handler.
-func NewRouter(k8s *k8sclient.Client) http.Handler {
+func NewRouter(k8s handlers.K8sBackend) http.Handler {
 	loader := templates.NewLoader()
 	renderer := templates.NewRenderer(loader)
 	h := &handlers.Handler{

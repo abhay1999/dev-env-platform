@@ -13,6 +13,24 @@ import (
 	"k8s.io/apimachinery/pkg/util/yaml"
 )
 
+// ApplyPVC creates or updates a PersistentVolumeClaim in the given namespace.
+func (c *Client) ApplyPVC(ctx context.Context, namespace string, manifest []byte) error {
+	var pvc corev1.PersistentVolumeClaim
+	if err := yaml.NewYAMLOrJSONDecoder(bytes.NewReader(manifest), 4096).Decode(&pvc); err != nil {
+		return fmt.Errorf("failed to decode pvc: %w", err)
+	}
+	pvc.Namespace = namespace
+
+	_, err := c.Clientset.CoreV1().PersistentVolumeClaims(namespace).Create(ctx, &pvc, metav1.CreateOptions{})
+	if err != nil {
+		if errors.IsAlreadyExists(err) {
+			return nil // PVCs are immutable after creation; skip update
+		}
+		return fmt.Errorf("failed to apply pvc %q: %w", pvc.Name, err)
+	}
+	return nil
+}
+
 // ApplyDeployment creates or updates a Deployment in the given namespace.
 func (c *Client) ApplyDeployment(ctx context.Context, namespace string, manifest []byte) error {
 	var deploy appsv1.Deployment

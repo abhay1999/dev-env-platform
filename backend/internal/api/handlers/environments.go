@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -11,14 +12,26 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	k8sclient "github.com/abhaychaurasiya/devctl-backend/internal/k8s"
 	"github.com/abhaychaurasiya/devctl-backend/internal/models"
 	"github.com/abhaychaurasiya/devctl-backend/internal/templates"
 )
 
+// K8sBackend abstracts the Kubernetes operations used by handlers.
+type K8sBackend interface {
+	CreateNamespace(ctx context.Context, name, username, template string, expiresAt time.Time) error
+	DeleteNamespace(ctx context.Context, name string) error
+	GetEnvironmentStatus(ctx context.Context, namespace string) (*models.EnvironmentStatusResponse, error)
+	ApplyResourceQuota(ctx context.Context, namespace string, manifest []byte) error
+	ApplyConfigMap(ctx context.Context, namespace string, manifest []byte) error
+	ApplyService(ctx context.Context, namespace string, manifest []byte) error
+	ApplyDeployment(ctx context.Context, namespace string, manifest []byte) error
+	ApplyIngress(ctx context.Context, namespace string, manifest []byte) error
+	ApplyPVC(ctx context.Context, namespace string, manifest []byte) error
+}
+
 // Handler holds shared dependencies for all HTTP handlers.
 type Handler struct {
-	K8s      *k8sclient.Client
+	K8s      K8sBackend
 	Loader   *templates.Loader
 	Renderer *templates.Renderer
 }
@@ -75,11 +88,16 @@ func (h *Handler) CreateEnvironment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Apply rendered manifests in dependency order:
-	// resourcequota -> configmaps -> services -> deployments -> ingress
+	// pvc -> resourcequota -> configmaps -> services -> deployments -> ingress
 	for _, path := range orderedKeys(rendered) {
 		manifest := rendered[path]
 		base := filepath.Base(path)
 		switch {
+		case strings.Contains(base, "pvc"):
+			if err := h.K8s.ApplyPVC(ctx, vars.Namespace, manifest); err != nil {
+				http.Error(w, "failed to apply pvc: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
 		case strings.Contains(base, "resourcequota"):
 			if err := h.K8s.ApplyResourceQuota(ctx, vars.Namespace, manifest); err != nil {
 				http.Error(w, "failed to apply resourcequota: "+err.Error(), http.StatusInternalServerError)
@@ -176,10 +194,10 @@ func parseExpiry(ttl string) (time.Time, error) {
 	return time.Now().Add(dur), nil
 }
 
-// orderedKeys returns manifest paths sorted so resourcequotas and configmaps
-// are applied before services, deployments, and ingresses.
+// orderedKeys returns manifest paths sorted so pvcs and resourcequotas are
+// applied before configmaps, services, deployments, and ingresses.
 func orderedKeys(m map[string][]byte) []string {
-	order := []string{"resourcequota", "configmap", "service", "deployment", "ingress"}
+	order := []string{"pvc", "resourcequota", "configmap", "service", "deployment", "ingress"}
 	var sorted []string
 	for _, kind := range order {
 		for k := range m {

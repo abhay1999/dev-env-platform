@@ -1,0 +1,41 @@
+version: '3.9'
+
+# Local development without a Kind cluster.
+# Simulates the backend + a mock k8s API using kwok (or just run backend in no-k8s mode).
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: devctl-backend
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - DEVCTL_TOKEN=${DEVCTL_TOKEN:-}
+      - KUBECONFIG=/kubeconfig/config
+    volumes:
+      - ${KUBECONFIG:-~/.kube/config}:/kubeconfig/config:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Optional: run the CLI as a one-shot container for testing
+  cli:
+    build:
+      context: ./cli
+      dockerfile: Dockerfile
+    container_name: devctl-cli
+    environment:
+      - DEVCTL_BACKEND_URL=http://backend:8080
+      - DEVCTL_TOKEN=${DEVCTL_TOKEN:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    profiles:
+      - cli
+    entrypoint: ["/devctl"]

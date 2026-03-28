@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: express
+  namespace: dev-{{.Username}}
+  labels:
+    app: express
+    devctl.io/env: "{{.EnvName}}"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: express
+  template:
+    metadata:
+      labels:
+        app: express
+        devctl.io/env: "{{.EnvName}}"
+    spec:
+      containers:
+      - name: express
+        image: node:20-alpine
+        command: ["sh", "-c", "npm install -g express && node -e \"const app=require('express')();app.get('/api/health',(r,s)=>s.json({status:'ok',env:'{{.EnvName}}'}));app.listen(3000)\""]
+        ports:
+        - containerPort: 3000
+        envFrom:
+        - configMapRef:
+            name: express-config
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"

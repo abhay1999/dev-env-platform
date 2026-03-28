@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: dev-{{.Username}}
+data:
+  DATABASE_URL: "postgres://devuser:devpass@postgres:5432/devdb?sslmode=disable"
+  PORT: "8080"
+  ENV: "development"

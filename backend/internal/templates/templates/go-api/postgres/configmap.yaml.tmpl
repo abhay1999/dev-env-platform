@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: dev-{{.Username}}
+data:
+  POSTGRES_DB: devdb
+  POSTGRES_USER: devuser
+  POSTGRES_PASSWORD: devpass

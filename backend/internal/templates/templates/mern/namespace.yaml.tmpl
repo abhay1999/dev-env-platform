@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev-{{.Username}}
+  labels:
+    devctl.io/managed: "true"
+    devctl.io/username: "{{.Username}}"
+    devctl.io/template: "{{.Template}}"
+  annotations:
+    devctl.io/expires: "{{.TTL}}"
+    devctl.io/template: "{{.Template}}"
+    devctl.io/username: "{{.Username}}"

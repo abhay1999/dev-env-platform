@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: express-config
+  namespace: dev-{{.Username}}
+data:
+  MONGO_URI: "mongodb://mongodb:27017/devdb"
+  PORT: "3000"
+  NODE_ENV: "development"

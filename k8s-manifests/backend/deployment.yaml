@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devctl-backend
+  namespace: devctl-system
+  labels:
+    app: devctl-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: devctl-backend
+  template:
+    metadata:
+      labels:
+        app: devctl-backend
+    spec:
+      serviceAccountName: devctl-backend
+      containers:
+      - name: backend
+        image: ghcr.io/abhaychaurasiya/devctl-backend:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+        env:
+        - name: PORT
+          value: "8080"
+        - name: DEVCTL_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: devctl-token
+              key: token
+              optional: true
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 15
+          periodSeconds: 20

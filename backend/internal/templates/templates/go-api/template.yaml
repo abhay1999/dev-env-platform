@@ -1,0 +1,19 @@
+name: go-api
+description: "Go REST API with PostgreSQL database"
+version: "1.0.0"
+services:
+  - name: postgres
+    image: postgres:16-alpine
+    port: 5432
+    persistent: true
+    env:
+      POSTGRES_DB: "devdb"
+      POSTGRES_USER: "devuser"
+      POSTGRES_PASSWORD: "devpass"
+  - name: api
+    image: golang:1.23-alpine
+    port: 8080
+    env:
+      DATABASE_URL: "postgres://devuser:devpass@postgres:5432/devdb?sslmode=disable"
+      PORT: "8080"
+    servedAt: "/"

@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: devctl-backend
+  labels:
+    app: devctl-backend
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: devctl-backend
+subjects:
+- kind: ServiceAccount
+  name: devctl-backend
+  namespace: devctl-system

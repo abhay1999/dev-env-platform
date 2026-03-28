@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: devctl-cleanup
+  namespace: devctl-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: devctl-cleanup
+rules:
+- apiGroups: [""]
+  resources: ["namespaces"]
+  verbs: ["get", "list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: devctl-cleanup
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: devctl-cleanup
+subjects:
+- kind: ServiceAccount
+  name: devctl-cleanup
+  namespace: devctl-system
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: devctl-cleanup
+  namespace: devctl-system
+  labels:
+    app: devctl-cleanup
+spec:
+  schedule: "*/5 * * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: devctl-cleanup
+          restartPolicy: OnFailure
+          containers:
+          - name: cleanup
+            image: bitnami/kubectl:latest
+            command:
+            - /bin/sh
+            - -c
+            - |
+              NOW=$(date -u +%s)
+              echo "Running cleanup at $(date -u)"
+              kubectl get namespaces -l devctl.io/managed=true -o json | \
+                jq -r '.items[] | select(.metadata.annotations["devctl.io/expires"] != null) |
+                  select((.metadata.annotations["devctl.io/expires"] |
+                    strptime("%Y-%m-%dT%H:%M:%SZ") | mktime) < '"$NOW"') |
+                  .metadata.name' | \
+              while read ns; do
+                echo "Deleting expired namespace: $ns"
+                kubectl delete namespace "$ns" --ignore-not-found
+              done
+              echo "Cleanup complete"
+            resources:
+              requests:
+                cpu: "50m"
+                memory: "64Mi"
+              limits:
+                cpu: "200m"
+                memory: "128Mi"

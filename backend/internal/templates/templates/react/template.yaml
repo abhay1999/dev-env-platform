@@ -1,0 +1,8 @@
+name: react
+description: "React SPA served by Nginx"
+version: "1.0.0"
+services:
+  - name: react
+    image: nginx:1.25-alpine
+    port: 80
+    servedAt: "/"
